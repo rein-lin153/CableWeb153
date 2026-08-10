@@ -104,6 +104,14 @@
     // 环境温度修正系数（基准 30℃）
     const DERATING_TEMP = { 30: 1.0, 40: 0.91, 50: 0.82, 60: 0.71 };
 
+    // 基准载流量表 (A) — 环境温度 30℃ / 空气中敷设 / 各绝缘类型 (PVC)
+    const BASE_AMP_TABLE = {
+        copper: {1.5:19, 2.5:27, 4:36, 6:46, 10:63, 16:85, 25:112, 35:138, 50:168, 70:213, 95:258, 120:299, 150:344, 185:395, 240:460, 300:530, 400:640, 500:740},
+        aluminum: {1.5:12, 2.5:17, 4:22, 6:28, 10:38, 16:51, 25:68, 35:84, 50:102, 70:129, 95:156, 120:182, 150:209, 185:240, 240:280, 300:322, 400:388, 500:448}
+    };
+    // 电�阻率 ρ (Ω·mm²/m)
+    const RHO = { copper: 0.0175, aluminum: 0.0282 };
+
     function ampacityBase(material, insulation) {
         const ins = AMPACITY_BASE[insulation] ? insulation : 'pvc';
         return AMPACITY_BASE[ins][material === 'aluminum' ? 'aluminum' : 'copper'];
@@ -191,6 +199,16 @@
         return chosen;
     }
 
+    /** 计算压降 ΔU 与百分比 */
+    function voltageDrop({phase, rho, length, current, area}){
+        const root3 = Math.sqrt(3);
+        const U0 = phase === 'three' ? 380 : 220;
+        const ΔU = phase === 'three'
+            ? (root3 * rho * length * current) / area
+            : (2 * rho * length * current) / area;
+        return {ΔU, pct: (ΔU / U0) * 100};
+    }
+
     function calcCableSize(){
   // 1️⃣ 读取 UI 输入
   const phase = val('cable-phase');                 // 'three' | 'single'
@@ -228,7 +246,7 @@
 
   // 7️⃣ 选线：遍历标准截面积，检查 **载流量 ≥ I_design** 与 **压降 ≤5%**
   const tbl = BASE_AMP_TABLE[material];
-  const k = deratingFactor(install, ambient);
+  const k = deratingFactor({install, ambient});
   const rho = RHO[material];
   let chosen = null;
   for(let i=0;i<STANDARD_SIZES.length;i++){
