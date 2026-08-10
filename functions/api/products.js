@@ -1,99 +1,60 @@
 /**
- * B·W CABLE — Products KV API
+ * B·W CABLE — Products KV API (whole collection)
  * Cloudflare Pages Function: /api/products
  *
- * GET  — Read products from KV, fallback to data/products.json
- * POST — Write products to KV (requires Bearer auth token)
+ * GET  — Read all products from KV, fallback to /data/products.json (open)
+ * POST — Write the whole products array to KV (Bearer auth)
  *
- * Reuses the same KV namespace (ARTICLES_KV) with key 'products_data'.
+ * Back-compat contract (admin.html depends on this):
+ * - GET returns a BARE array (not wrapped in the success envelope).
+ * - POST returns { success, message, count } (now also carries data:null,
+ *   a superset addition that old clients ignore).
+ *
+ * Single-item CRUD (incl. categoryId ref-check) lives at /api/products/{id}.
+ * See API.md §6.
  */
+import {
+  checkAuth, readCollection, writeCollection,
+  ok, fail, sendMethodNotAllowed, CODE, JSON_HEADERS
+} from './_lib/crud.js';
+
 const KV_KEY = 'products_data';
-const AUTH_TOKEN = 'bw_auth_ok';
+const FALLBACK = '/data/products.json';
 
 export async function onRequest(context) {
   const { request, env } = context;
   const method = request.method.toUpperCase();
 
-  // ---- GET: fetch products ----
+  // ---- GET: whole collection (bare array, back-compat) ----
   if (method === 'GET') {
-    try {
-      const kvData = await env.ARTICLES_KV.get(KV_KEY, 'json');
-      if (kvData && Array.isArray(kvData)) {
-        return new Response(JSON.stringify(kvData), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' }
-        });
-      }
-
-      // Fallback: read static products.json from the deployed site
-      try {
-        const staticUrl = new URL('/data/products.json', request.url);
-        const staticRes = await fetch(staticUrl);
-        if (staticRes.ok) {
-          const data = await staticRes.json();
-          return new Response(JSON.stringify(data), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' }
-          });
-        }
-      } catch (_) {
-        // Fallback fetch may fail in dev; return empty array
-      }
-
-      return new Response(JSON.stringify([]), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ error: 'Failed to load products' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    }
+    const r = await readCollection(env, KV_KEY, FALLBACK, request);
+    if (!r.ok) return fail(500, 'Failed to load products', CODE.KV_ERROR);
+    return new Response(JSON.stringify(r.data), {
+      status: 200,
+      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, max-age=60' }
+    });
   }
 
-  // ---- POST: save products ----
+  // ---- POST: save whole collection (auth) ----
   if (method === 'POST') {
+    const auth = checkAuth(request);
+    if (!auth.ok) return auth;
+
+    let body;
     try {
-      const authHeader = request.headers.get('Authorization') || '';
-      const token = authHeader.replace('Bearer ', '').trim();
-
-      if (token !== AUTH_TOKEN) {
-        return new Response(JSON.stringify({ success: false, message: '未授权访问 (Unauthorized)' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-
-      const body = await request.json();
-      if (!Array.isArray(body)) {
-        return new Response(JSON.stringify({ success: false, message: '数据格式无效，应为数组 (Expected JSON array)' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-
-      await env.ARTICLES_KV.put(KV_KEY, JSON.stringify(body));
-
-      return new Response(JSON.stringify({
-        success: true,
-        message: '✅ 产品已同步保存至 Cloudflare 全球云端！',
-        count: body.length
-      }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ success: false, message: '保存失败 (Save failed): ' + err.message }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      body = await request.json();
+    } catch (_) {
+      return fail(400, '数据格式无效，应为数组 (Expected JSON array)', CODE.INVALID_BODY);
     }
+    if (!Array.isArray(body)) {
+      return fail(400, '数据格式无效，应为数组 (Expected JSON array)', CODE.INVALID_BODY);
+    }
+
+    const written = await writeCollection(env, KV_KEY, body);
+    if (!written) return fail(500, '保存失败 (Save failed): KV write error', CODE.KV_ERROR);
+
+    return ok(null, '✅ 产品已同步保存至 Cloudflare 全球云端！', { count: body.length });
   }
 
-  // ---- Other methods ----
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-    status: 405,
-    headers: { 'Content-Type': 'application/json' }
-  });
+  return sendMethodNotAllowed();
 }

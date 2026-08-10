@@ -1386,6 +1386,7 @@
             appWrapper.classList.add('flex');
             switchView('articles');
             loadAllData();
+            bindAdminUIListeners(); // auto-login: also bind 后台 UI（保证刷新前/后均可用）
         }
 
         btnLogin?.addEventListener('click', async () => {
@@ -1408,6 +1409,7 @@
                     appWrapper.classList.add('flex');
                     switchView('articles');
                     loadAllData();
+                    bindAdminUIListeners(); // 首次登录后才绑定后台按钮，否则工具栏按钮需刷新才可点
                 } else {
                     loginError.textContent = data.message || '密码错误，请重试';
                     loginError.classList.remove('hidden');
@@ -1421,8 +1423,16 @@
             }
         });
         loginPassword?.addEventListener('keydown', e => { if (e.key === 'Enter') btnLogin?.click(); });
+    });
 
-        if (!savedToken) return; // 未登录则不绑定后台 UI
+    // ============================================================
+    // 后台 UI 事件绑定（提取为函数，保证「自动登录」与「首次登录」两条路径都调用，
+    // 修复「首次进入按钮不可点，需刷新才可点」的 bug）
+    // 该函数设计为幂等：重复调用也不会重复绑定同一监听（用 dataset 标记）。
+    // ============================================================
+    function bindAdminUIListeners() {
+        if (document.body.dataset.adminUiBound) return; // 已绑定则跳过，避免重复
+        document.body.dataset.adminUiBound = '1';
 
         // sidebar navigation
         document.querySelectorAll('.sidebar-link').forEach(a => {
@@ -1460,7 +1470,7 @@
             if (e.key !== 'Escape') return;
             ['article-modal', 'category-modal', 'product-modal-editor'].forEach(id => closeModalEl(document.getElementById(id)));
         });
-    });
+    }
     </script>
 </body>
 </html>
