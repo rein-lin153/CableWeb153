@@ -15,6 +15,9 @@
     // ===================== i18n 快捷方式 =====================
     const t = (key, fb) => window.__I18N__ ? window.__I18N__.t(key, fb) : (fb || key);
 
+    // 从全局 CableSizing 获取函数（由 cableSizing.js 挂载）
+    const { recommendCable, renderSummary, INSULATION_NAME, MATERIAL_NAME, INSTALL_NAME, PHASE_NAME } = window.CableSizing || {};
+
     // ===================== 计算器默认配置（来自 /api/calc-config) =====================
     // admin 后台可配置；公开页读取作为默认值。铜重计算器允许用户在页面临时覆盖铜价。
     const CALC_CONFIG = {
@@ -83,237 +86,56 @@
     }
 
     // ===================== 1. 缆线载流量与电压降 =====================
-    // 基准载流量表 (A) — 环境温度 30℃ / 空气中敷设 / 各绝缘类型
-    // (IEC 60502-5 / IEC 60364-5-52 近似估算)
-    // pvc  = 现有基准；xlpe ≈ PVC ×1.30；rubber ≈ PVC ×1.15
-    const STANDARD_SIZES = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500];
-    const _CU_PVC = { 1.5: 19, 2.5: 27, 4: 36, 6: 46, 10: 63, 16: 85, 25: 112, 35: 138, 50: 168, 70: 213, 95: 258, 120: 299, 150: 344, 185: 395, 240: 460, 300: 530, 400: 640, 500: 740 };
-    const _AL_PVC = { 2.5: 21, 4: 28, 6: 36, 10: 49, 16: 67, 25: 88, 35: 110, 50: 134, 70: 171, 95: 207, 120: 239, 150: 276, 185: 316, 240: 370, 300: 430, 400: 510, 500: 590 };
-    // XLPE / Rubber 按 ×1.30 / ×1.15 近似生成（保留两位)
-    const _scale = (tbl, f) => Object.fromEntries(STANDARD_SIZES.map(s => [s, Math.round((tbl[s] || 0) * f)]));
-    const AMPACITY_BASE = {
-        pvc:    { copper: _CU_PVC,                       aluminum: _AL_PVC },
-        xlpe:   { copper: _scale(_CU_PVC, 1.30),         aluminum: _scale(_AL_PVC, 1.30) },
-        rubber: { copper: _scale(_CU_PVC, 1.15),         aluminum: _scale(_AL_PVC, 1.15) }
-    };
-    // 保留旧名（仅向下兼容外部可能引用；计算逻辑已迁移到 AMPACITY_BASE)
-    const CU_AMP = AMPACITY_BASE.pvc.copper;
-    const AL_AMP = AMPACITY_BASE.pvc.aluminum;
-    // 敷设方式修正系数（相对 30℃ 空气中基准)
-    const DERATING_INSTALL = { air: 1.0, buried: 1.1, tray: 0.95 };
-    // 环境温度修正系数（基准 30℃)
-    const DERATING_TEMP = { 30: 1.0, 40: 0.91, 50: 0.82, 60: 0.71 };
-
-    // 基准载流量表 (A) — 环境温度 30℃ / 空气中敷设 / 各绝缘类型 (PVC)
-    const BASE_AMP_TABLE = {
-        copper: {1.5:19, 2.5:27, 4:36, 6:46, 10:63, 16:85, 25:112, 35:138, 50:168, 70:213, 95:258, 120:299, 150:344, 185:395, 240:460, 300:530, 400:640, 500:740},
-        aluminum: {1.5:12, 2.5:17, 4:22, 6:28, 10:38, 16:51, 25:68, 35:84, 50:102, 70:129, 95:156, 120:182, 150:209, 185:240, 240:280, 300:322, 400:388, 500:448}
-    };
-    // 电�阻率 ρ (Ω·mm²/m)
-    const RHO = { copper: 0.0175, aluminum: 0.0282 };
-
-    function ampacityBase(material, insulation) {
-        const ins = AMPACITY_BASE[insulation] ? insulation : 'pvc';
-        return AMPACITY_BASE[ins][material === 'aluminum' ? 'aluminum' : 'copper'];
-    }
-    // 旧 API 保留：ampacityTable(material) 返回 pvc 基准表
-    function ampacityTable(material) { return ampacityBase(material, 'pvc'); }
-
-    /** 综合修正系数：敷设 × 温度 */
-    function deratingFactor(opts) {
-        opts = opts || {};
-        const install = DERATING_INSTALL[opts.install] != null ? opts.install : 'air';
-        const ambient = DERATING_TEMP[opts.ambient] != null ? opts.ambient : 30;
-        return DERATING_INSTALL[install] * DERATING_TEMP[ambient];
-    }
-
-    /** 按需电流查满足载流量的最小截面积；
-     *  opts 可选 {insulation, install, ambient}，默认 pvc/air/30 与旧版一致 */
-    function recommendSize(current, material, opts) {
-        const tbl = ampacityBase(material, (opts && opts.insulation) || 'pvc');
-        const factor = deratingFactor(opts);
-        for (const s of STANDARD_SIZES) {
-            if (tbl[s] * factor >= current) return s;
-        }
-        return 240;
-    }
-
-    /**
-     * 自增循环校验选线：从最小线径起，逐级递增，找第一个同时满足
-     *   ① 载流量（修正后)≥ 计算电流   ② 电压降 ≤ dropLimitPct
-     * 的标准线径。
-     * @param {number} current  计算电流 A
-     * @param {string} material 'copper' | 'aluminum'
-     * @param {object} p { phase, length, voltage, insulation, install, ambient, dropLimitPct }
-     * @returns {object} { area, baseA, allowA, dV, dVPct, pass, reachedMax }
-     *   - area: 选中线径 mm²；若全部不满足则返回最大档(240)并标记 reachedMax
-     *   - pass: 该线径是否两项均合格
-     */
-    function recommendSizeWithDrop(current, material, p) {
-        p = p || {};
-        const phase = p.phase === 'three' ? 'three' : 'single';
-        const length = p.length || 0;
-        // 采用中国标准电压：三相 380V，单相 220V
-        const voltage = p.voltage || (phase === 'three' ? 380 : 220);
-        const insulation = (p.insulation) || 'pvc';
-        const install = p.install || 'air';
-        const ambient = (p.ambient != null ? p.ambient : 30);
-        const dropLimitPct = (p.dropLimitPct != null && isFinite(p.dropLimitPct)) ? p.dropLimitPct : 5;
-
-        const tbl = ampacityBase(material, insulation);
-        const factor = deratingFactor({ insulation, install, ambient });
-        const root3 = Math.sqrt(3);
-        const rho = material === 'aluminum' ? 0.0282 : 0.0175; // Ω·mm²/m
-
-        let chosen = null, reachedMax = false;
-        for (const s of STANDARD_SIZES) {
-            const baseA = tbl[s];
-            const allowA = Math.round(baseA * factor);
-            const dV = phase === 'three' ? (root3 * rho * length * current) / s : (2 * rho * length * current) / s;
-            const dVPct = (dV / voltage) * 100;
-            const ampOk = allowA >= current;
-            const dropOk = dVPct <= dropLimitPct;
-            if (ampOk && dropOk) { chosen = { area: s, baseA, allowA, dV, dVPct, pass: true, ampOk, dropOk }; break; }
-        }
-        if (!chosen) {
-            // 全部线径均不能同时满足 → 取最大档如实展示「不合格」
-            reachedMax = true;
-            const s = STANDARD_SIZES[STANDARD_SIZES.length - 1];
-            const baseA = tbl[s];
-            const allowA = Math.round(baseA * factor);
-            const dV = phase === 'three' ? (root3 * rho * length * current) / s : (2 * rho * length * current) / s;
-            const dVPct = (dV / voltage) * 100;
-            const ampOk = allowA >= current;
-            const dropOk = dVPct <= dropLimitPct;
-            // 计算并联方案：最小并联根数使总载流量 ≥ 计算电流
-            const parallelN = Math.max(1, Math.ceil(current / Math.max(1, allowA)));
-            const parallelA = parallelN * allowA;
-            // 并联后单根承担电流 = current/parallelN，电压降按等效截面计算 → 用并联总截面
-            const equivArea = s * parallelN;
-            const dVParallel = phase === 'three' ? (root3 * rho * length * current) / equivArea : (2 * rho * length * current) / equivArea;
-            const dVPctParallel = (dVParallel / voltage) * 100;
-            const parallelPass = parallelA >= current && dVPctParallel <= dropLimitPct;
-            chosen = { area: s, baseA, allowA, dV, dVPct, pass: false, ampOk, dropOk, parallel: { n: parallelN, singleArea: s, totalAmp: parallelA, dV: dVParallel, dVPct: dVPctParallel, pass: parallelPass } };
-        }
-        chosen.reachedMax = reachedMax;
-        return chosen;
-    }
-
-    /** 计算压降 ΔU 与百分比 */
-    function voltageDrop({phase, rho, length, current, area}){
-        const root3 = Math.sqrt(3);
-        const U0 = phase === 'three' ? 380 : 220;
-        const ΔU = phase === 'three'
-            ? (root3 * rho * length * current) / area
-            : (2 * rho * length * current) / area;
-        return {ΔU, pct: (ΔU / U0) * 100};
-    }
+    // ⚠ 数据、系数、推荐函数已迁移到 js/cableSizing.js（GB 50054 / IEC 60364-5-52）
+    // ⚠ 此处保留 calcCableSize() 包装层，仅做 UI 输入解析与结果渲染
 
     function calcCableSize(){
-  // 1️⃣ 读取 UI 输入
-  const phase = val('cable-phase');                 // 'three' | 'single'
-  const material = val('cable-material');           // 'copper' | 'aluminum'
-  const insulation = val('cable-insulation') || 'pvc';
-  const install = val('cable-install') || 'air';
-  const ambient = parseInt(val('cable-ambient'),10) || 30;
-  const powerKW = num('cable-power');               // kW
-  const length = num('cable-length');                // m
+      // 1️⃣ 读取 UI 输入
+      const phase = val('cable-phase');                 // 'three' | 'single'
+      const material = val('cable-material');           // 'copper' | 'aluminum'
+      const insulation = val('cable-insulation') || 'pvc';
+      const install = val('cable-install') || 'air';
+      const ambient = parseInt(val('cable-ambient'),10) || 30;
+      const powerKW = num('cable-power');               // kW
+      const length = num('cable-length');                // m
 
-  // 2️⃣ 必要性校验
-  if(powerKW===null || length===null){
-    setResult('cable-result', needAll(['功率 (kW)','距离 (m)']));
-    return;
-  }
+      // 2️⃣ 必要性校验
+      if(powerKW===null || length===null){
+        setResult('cable-result', needAll(['功率 (kW)','距离 (m)']));
+        return;
+      }
 
-  // 3️⃣ 基准电流计算（使用中国标准 380 V / 220 V)
-  const powerW = powerKW * 1000;
-  const pf = 0.85;
-  const voltage = phase === 'three' ? 380 : 220;   // 基准电压
-  const I_calc = phase === 'three'
-    ? powerW / (Math.sqrt(3) * voltage * pf)
-    : powerW / (voltage * pf);
+      // 3️⃣ 基准电流计算（使用中国标准 380V / 220V)
+      const powerW = powerKW * 1000;
+      const pf = 0.85;
+      const voltage = phase === 'three' ? 380 : 220;   // 基准电压
+      const I_calc = phase === 'three'
+        ? powerW / (Math.sqrt(3) * voltage * pf)
+        : powerW / (voltage * pf);
 
-  // 4️⃣ 安全裕度 25% → 设计电流
-  const I_design = I_calc * 1.25;
+      // 4️⃣ 安全裕度 25% → 设计电流
+      const I_design = I_calc * 1.25;
 
-  // 5️⃣ 断路器匹配（必须 ≥ I_calc，向上取标准额定电流)
-  const BREAKERS = [10,12,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500];
-  let breaker = BREAKERS[BREAKERS.length-1];
-  for(const b of BREAKERS){ if(b>=I_calc){ breaker=b; break; } }
+      // 5️⃣ 大功率底线（三相 ≥15kW → 最小截面积 4mm²）
+      const minArea = (phase==='three' && powerKW>=15) ? 4 : 0;
 
-  // 6️⃣ 大功率底线（三相 ≥15 kW → 最小截面积 4 mm²)
-  const minArea = (phase==='three' && powerKW>=15) ? 4 : 0;
+      // 6️⃣ 调用新模块进行综合选线（载流量 ≥ I_design 且 压降 ≤5%）
+      const result = recommendCable({
+        current: I_calc,
+        material,
+        insulation,
+        install,
+        ambient,
+        phase,
+        length,
+        voltage,
+        dropLimitPct: 5,
+        minArea
+      });
 
-  // 7️⃣ 选线：遍历标准截面积，检查 **载流量 ≥ I_design** 与 **压降 ≤5%**
-  const tbl = BASE_AMP_TABLE[material];
-  const k = deratingFactor({install, ambient});
-  const rho = RHO[material];
-  let chosen = null;
-  for(let i=0;i<STANDARD_SIZES.length;i++){
-    const area = STANDARD_SIZES[i];
-    if(area < minArea) continue; // 跳过低于底线的尺寸
-    const I_z = Math.round((tbl[area] ?? 0) * k); // 修正后载流量
-    const {pct:dropPct} = voltageDrop({phase, rho, length, current:I_calc, area});
-    const ampOk = I_z >= I_design;
-    const dropOk = dropPct <= 5;
-    if(ampOk && dropOk){
-      chosen = {area, I_z, dropPct, pass:true, ampOk, dropOk};
-      break;
+      // 7️⃣ 结果渲染（使用新模块的 renderSummary）
+      setResult('cable-result', renderSummary(result));
     }
-  }
-  if(!chosen){
-    const area = STANDARD_SIZES[STANDARD_SIZES.length-1];
-    const I_z = Math.round((tbl[area] ?? 0) * k);
-    const {pct:dropPct} = voltageDrop({phase, rho, length, current:I_calc, area});
-    const ampOk = I_z >= I_design;
-    const dropOk = dropPct <= 5;
-    chosen = {area, I_z, dropPct, pass:false, ampOk, dropOk, reachedMax:true};
-  }
-
-  // 8️⃣ 计算压降细节用于展示
-  const {ΔU, pct:dropPct} = voltageDrop({phase, rho, length, current:I_calc, area:chosen.area});
-
-  // 9️⃣ 结果渲染
-  const matName = material === 'aluminum' ? t('calc.card1.option.aluminum','铝 Aluminum') : t('calc.card1.option.copper','铜 Copper');
-  const insName = {pvc:'PVC', xlpe:'XLPE', rubber:t('calc.card1.option.insulation.rubber','橡胶')}[insulation] || 'PVC';
-  const phaseName = phase==='three' ? t('calc.card1.option.three','三相 380V') : t('calc.card1.option.single','单相 220V');
-
-  const verdict = chosen.pass
-    ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('calc.result.pass','合格（载流量 ≥ 设计电流 且 压降 ≤ 5%)')}`
-    : (()=>{
-        const reasons=[];
-        if(!chosen.ampOk) reasons.push(t('calc.result.fail.amp','载流量不达标（I_z < 设计电流)'));
-        if(!chosen.dropOk) reasons.push(t('calc.result.fail.drop','压降 > 5%'));
-        return `<i class="fa-solid fa-triangle-exclamation mr-1"></i>${t('calc.result.fail','不合格')}：${reasons.join(' + ')}`;
-      })();
-
-  // 10️⃣ 3%~5% 警告（仅在不合格时提示)
-  let dropWarning = '';
-  if(!chosen.pass && dropPct>3 && dropPct<=5){
-    dropWarning = `<div class="text-xs text-amber-600 mt-1">⚠ ${t('calc.result.warn.drop','压降介于 3%~5%，建议升一级截面以降低线损/发热')}</div>`;
-  }
-
-  // 11️⃣ 若已到最大仍不合格，给出改进提示
-  let extraHint = '';
-  if(!chosen.pass && chosen.reachedMax){
-    extraHint = `<div class="text-xs text-red-500 mt-1">${t('calc.result.hint.max','已到最大截面仍不合格，建议：① 增加供电电压等级 ② 缩短线路长度 ③ 使用并联方案')}</div>`;
-  }
-
-  setResult('cable-result',`
-    <div class="space-y-1.5">
-      <div>${t('calc.result.system','系统：')} ${hl(phaseName)} ｜ ${t('calc.result.material','材质：')}${matName} ｜ ${t('calc.card1.label.insulation','绝缘')}${hl(insName)}</div>
-      <div>${t('calc.result.calc_current','计算电流：')} ${hl(I_calc.toFixed(2), ' A')} (PF=0.85)</div>
-      <div>${t('calc.result.design_current','设计电流 (I_design)：')} ${hl(I_design.toFixed(2), ' A')} （预留 25%)</div>
-      <div>${t('calc.result.recommend_breaker','推荐断路器 (In)：')} ${hl(breaker, ' A')} (≥ I_calc)</div>
-      <div>${t('calc.result.recommend_wire','推荐截面积：')} ${hl(chosen.area, ' mm²')}</div>
-      <div>${t('calc.result.ampacity','修正后载流量 I_z：')} ${hl(chosen.I_z, ' A')} (${chosen.ampOk ? '✓' : '✗'})</div>
-      <div>${t('calc.result.voltage_drop','压降 ΔU：')} ${hl(ΔU.toFixed(2), ' V')} (${hl(dropPct.toFixed(2), '%')}) (${chosen.dropOk ? '✓' : '✗'})</div>
-      <div class="text-xs ${chosen.pass?'text-emerald-600':'text-red-500'} font-bold mt-1">${verdict}</div>
-      ${dropWarning}
-      ${extraHint}
-    </div>
-  `);
-}
 
 
     // ===================== 2. 铜重估价 =====================
@@ -392,7 +214,19 @@
         const targetBreaker = I * 1.25;
         let breaker = BREAKERS[BREAKERS.length - 1];
         for (const b of BREAKERS) { if (b >= targetBreaker) { breaker = b; break; } }
-        const cableSize = recommendSize(I * 1.25, 'copper');
+        // 使用新模块计算推荐线径（空气敷设、PVC、铜芯、30℃ 基准）
+        const cableResult = recommendCable({
+          current: I,
+          material: 'copper',
+          insulation: 'pvc',
+          install: 'air',
+          ambient: 30,
+          phase: 'three',
+          length: 50,  // 配电默认参考长度 50m
+          voltage: 380,
+          dropLimitPct: 5
+        });
+        const cableSize = cableResult.chosen.area;
 
         setResult('distribution-result', `
             <div class="space-y-1.5">
