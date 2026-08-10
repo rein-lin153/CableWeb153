@@ -7,7 +7,7 @@
  * 设计原则：
  *  - 每个计算器独立 IIFE / 函数，互不污染全局。
  *  - 输入校验：缺失或非法 → 在结果区给出提示，不抛错。
- *  - 结果文案：中文为主，关键数值高亮（amber-700 加粗，与主页琥珀主色统一）。
+ *  - 结果文案：中文为主，关键数值高亮（amber-700 加粗，与主页琥珀主色统一)。
  */
 (function () {
     'use strict';
@@ -15,7 +15,7 @@
     // ===================== i18n 快捷方式 =====================
     const t = (key, fb) => window.__I18N__ ? window.__I18N__.t(key, fb) : (fb || key);
 
-    // ===================== 计算器默认配置（来自 /api/calc-config） =====================
+    // ===================== 计算器默认配置（来自 /api/calc-config) =====================
     // admin 后台可配置；公开页读取作为默认值。铜重计算器允许用户在页面临时覆盖铜价。
     const CALC_CONFIG = {
         copperPriceUsdPerKg: 9,
@@ -37,7 +37,7 @@
                 }
             }
         } catch (e) { /* 静默：保持内置默认 */ }
-        // 把默认铜价填入铜重卡片的输入框（若已渲染且未填）
+        // 把默认铜价填入铜重卡片的输入框（若已渲染且未填)
         const cuInput = $('cu-price');
         if (cuInput && (cuInput.value === '' || cuInput.value === undefined)) {
             cuInput.value = CALC_CONFIG.copperPriceUsdPerKg;
@@ -61,7 +61,7 @@
         return el ? el.value : '';
     }
 
-    /** 结果块写入 HTML（带动画） */
+    /** 结果块写入 HTML（带动画) */
     function setResult(id, html) {
         const el = $(id);
         if (!el) return;
@@ -89,19 +89,19 @@
     const STANDARD_SIZES = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500];
     const _CU_PVC = { 1.5: 19, 2.5: 27, 4: 36, 6: 46, 10: 63, 16: 85, 25: 112, 35: 138, 50: 168, 70: 213, 95: 258, 120: 299, 150: 344, 185: 395, 240: 460, 300: 530, 400: 640, 500: 740 };
     const _AL_PVC = { 2.5: 21, 4: 28, 6: 36, 10: 49, 16: 67, 25: 88, 35: 110, 50: 134, 70: 171, 95: 207, 120: 239, 150: 276, 185: 316, 240: 370, 300: 430, 400: 510, 500: 590 };
-    // XLPE / Rubber 按 ×1.30 / ×1.15 近似生成（保留两位）
+    // XLPE / Rubber 按 ×1.30 / ×1.15 近似生成（保留两位)
     const _scale = (tbl, f) => Object.fromEntries(STANDARD_SIZES.map(s => [s, Math.round((tbl[s] || 0) * f)]));
     const AMPACITY_BASE = {
         pvc:    { copper: _CU_PVC,                       aluminum: _AL_PVC },
         xlpe:   { copper: _scale(_CU_PVC, 1.30),         aluminum: _scale(_AL_PVC, 1.30) },
         rubber: { copper: _scale(_CU_PVC, 1.15),         aluminum: _scale(_AL_PVC, 1.15) }
     };
-    // 保留旧名（仅向下兼容外部可能引用；计算逻辑已迁移到 AMPACITY_BASE）
+    // 保留旧名（仅向下兼容外部可能引用；计算逻辑已迁移到 AMPACITY_BASE)
     const CU_AMP = AMPACITY_BASE.pvc.copper;
     const AL_AMP = AMPACITY_BASE.pvc.aluminum;
-    // 敷设方式修正系数（相对 30℃ 空气中基准）
+    // 敷设方式修正系数（相对 30℃ 空气中基准)
     const DERATING_INSTALL = { air: 1.0, buried: 1.1, tray: 0.95 };
-    // 环境温度修正系数（基准 30℃）
+    // 环境温度修正系数（基准 30℃)
     const DERATING_TEMP = { 30: 1.0, 40: 0.91, 50: 0.82, 60: 0.71 };
 
     // 基准载流量表 (A) — 环境温度 30℃ / 空气中敷设 / 各绝缘类型 (PVC)
@@ -140,7 +140,7 @@
 
     /**
      * 自增循环校验选线：从最小线径起，逐级递增，找第一个同时满足
-     *   ① 载流量（修正后）≥ 计算电流   ② 电压降 ≤ dropLimitPct
+     *   ① 载流量（修正后)≥ 计算电流   ② 电压降 ≤ dropLimitPct
      * 的标准线径。
      * @param {number} current  计算电流 A
      * @param {string} material 'copper' | 'aluminum'
@@ -225,7 +225,7 @@
     return;
   }
 
-  // 3️⃣ 基准电流计算（使用中国标准 380 V / 220 V）
+  // 3️⃣ 基准电流计算（使用中国标准 380 V / 220 V)
   const powerW = powerKW * 1000;
   const pf = 0.85;
   const voltage = phase === 'three' ? 380 : 220;   // 基准电压
@@ -236,12 +236,12 @@
   // 4️⃣ 安全裕度 25% → 设计电流
   const I_design = I_calc * 1.25;
 
-  // 5️⃣ 断路器匹配（必须 ≥ I_calc，向上取标准额定电流）
+  // 5️⃣ 断路器匹配（必须 ≥ I_calc，向上取标准额定电流)
   const BREAKERS = [10,12,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500];
   let breaker = BREAKERS[BREAKERS.length-1];
   for(const b of BREAKERS){ if(b>=I_calc){ breaker=b; break; } }
 
-  // 6️⃣ 大功率底线（三相 ≥15 kW → 最小截面积 4 mm²）
+  // 6️⃣ 大功率底线（三相 ≥15 kW → 最小截面积 4 mm²)
   const minArea = (phase==='three' && powerKW>=15) ? 4 : 0;
 
   // 7️⃣ 选线：遍历标准截面积，检查 **载流量 ≥ I_design** 与 **压降 ≤5%**
@@ -279,15 +279,15 @@
   const phaseName = phase==='three' ? t('calc.card1.option.three','三相 380V') : t('calc.card1.option.single','单相 220V');
 
   const verdict = chosen.pass
-    ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('calc.result.pass','合格（载流量 ≥ 设计电流 且 压降 ≤ 5%）')}`
+    ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('calc.result.pass','合格（载流量 ≥ 设计电流 且 压降 ≤ 5%)')}`
     : (()=>{
         const reasons=[];
-        if(!chosen.ampOk) reasons.push(t('calc.result.fail.amp','载流量不达标（I_z < 设计电流）'));
+        if(!chosen.ampOk) reasons.push(t('calc.result.fail.amp','载流量不达标（I_z < 设计电流)'));
         if(!chosen.dropOk) reasons.push(t('calc.result.fail.drop','压降 > 5%'));
         return `<i class="fa-solid fa-triangle-exclamation mr-1"></i>${t('calc.result.fail','不合格')}：${reasons.join(' + ')}`;
       })();
 
-  // 10️⃣ 3%~5% 警告（仅在不合格时提示）
+  // 10️⃣ 3%~5% 警告（仅在不合格时提示)
   let dropWarning = '';
   if(!chosen.pass && dropPct>3 && dropPct<=5){
     dropWarning = `<div class="text-xs text-amber-600 mt-1">⚠ ${t('calc.result.warn.drop','压降介于 3%~5%，建议升一级截面以降低线损/发热')}</div>`;
@@ -296,14 +296,14 @@
   // 11️⃣ 若已到最大仍不合格，给出改进提示
   let extraHint = '';
   if(!chosen.pass && chosen.reachedMax){
-    extraHint = `<div class="text-xs text-red-500 mt-1">${t('calc.result.hint.max','已到最大截面仍不合格，建议：① 增加供电电压等级 ② 缩短线路长度 ③ 使用并联方案）}</div>`;
+    extraHint = `<div class="text-xs text-red-500 mt-1">${t('calc.result.hint.max','已到最大截面仍不合格，建议：① 增加供电电压等级 ② 缩短线路长度 ③ 使用并联方案')}</div>`;
   }
 
   setResult('cable-result',`
     <div class="space-y-1.5">
       <div>${t('calc.result.system','系统：')} ${hl(phaseName)} ｜ ${t('calc.result.material','材质：')}${matName} ｜ ${t('calc.card1.label.insulation','绝缘')}${hl(insName)}</div>
       <div>${t('calc.result.calc_current','计算电流：')} ${hl(I_calc.toFixed(2), ' A')} (PF=0.85)</div>
-      <div>${t('calc.result.design_current','设计电流 (I_design)：')} ${hl(I_design.toFixed(2), ' A')} （预留 25%）</div>
+      <div>${t('calc.result.design_current','设计电流 (I_design)：')} ${hl(I_design.toFixed(2), ' A')} （预留 25%)</div>
       <div>${t('calc.result.recommend_breaker','推荐断路器 (In)：')} ${hl(breaker, ' A')} (≥ I_calc)</div>
       <div>${t('calc.result.recommend_wire','推荐截面积：')} ${hl(chosen.area, ' mm²')}</div>
       <div>${t('calc.result.ampacity','修正后载流量 I_z：')} ${hl(chosen.I_z, ' A')} (${chosen.ampOk ? '✓' : '✗'})</div>
@@ -329,7 +329,7 @@
         // 体积 = 面积(mm²) × 长度(m) × 芯数 → cm³ : 1 mm²·m = 1 cm³
         const volumeCm3 = area * lengthM * cores;
         const massKg = (volumeCm3 * density) / 1000; // g→kg
-        // 铜价：优先读页面输入框（可临时覆盖），空则用 admin 配置默认值
+        // 铜价：优先读页面输入框（可临时覆盖)，空则用 admin 配置默认值
         const pricePerKg = num('cu-price') !== null ? num('cu-price') : CALC_CONFIG.copperPriceUsdPerKg;
         const valueUsd = massKg * pricePerKg;
 
@@ -337,7 +337,7 @@
             <div class="space-y-1.5">
                 <div>${t('calc.result.spec','规格：')}${hl(area, ' mm²')} × ${cores} 芯 × ${hl(lengthM, ' m')}</div>
                 <div>${t('calc.result.copper_weight','纯铜重量：')}${hl(massKg.toFixed(2), ' kg')}</div>
-                <div>${t('calc.result.est_value','估算市值（按 $')}${pricePerKg}/kg）：${hl('$' + valueUsd.toFixed(2), '')}</div>
+                <div>${t('calc.result.est_value','估算市值（按 $')}${pricePerKg}/kg)：${hl('$' + valueUsd.toFixed(2), '')}</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.copper_note','铜价随市场波动，以上为近似参考')}</div>
             </div>
         `);
@@ -385,9 +385,9 @@
             setResult('distribution-result', needAll(['至少一行有效设备 (kW + kf)']));
             return;
         }
-        // 总电流（三相 380V，pf=0.85）
+        // 总电流（三相 380V，pf=0.85)
         const I = (totalKw * 1000) / (Math.sqrt(3) * 380 * 0.85);
-        // 选 breaker 额定（按 I × 1.25 余量向上取标）
+        // 选 breaker 额定（按 I × 1.25 余量向上取标)
         const BREAKERS = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250];
         const targetBreaker = I * 1.25;
         let breaker = BREAKERS[BREAKERS.length - 1];
@@ -398,8 +398,8 @@
             <div class="space-y-1.5">
                 <div>${t('calc.result.valid_load','有效总负荷：')}${hl(totalKw.toFixed(1), ' kW')}</div>
                 <div>${detail.join('')}</div>
-                <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.total_current','总电流（三相380V，pf=0.85）：')}${hl(I.toFixed(1), ' A')}</div>
-                <div>${t('calc.result.recommend_breaker','推荐主断路器：')}${hl(breaker, ' A')}（按 I×1.25 选标）</div>
+                <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.total_current','总电流（三相380V，pf=0.85)：')}${hl(I.toFixed(1), ' A')}</div>
+                <div>${t('calc.result.recommend_breaker','推荐主断路器：')}${hl(breaker, ' A')}（按 I×1.25 选标)</div>
                 <div>${t('calc.result.recommend_cable','推荐主电缆：铜')} ${hl(cableSize, ' mm²')}</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.kf_note','kf 为利用系数/需用系数，家用 0.6~0.8、商用 0.7~0.9')}</div>
             </div>
@@ -422,17 +422,17 @@
                 if (v === null || i === null) return setResult('power-conv-result', needAll([t('calc.card4.option.unknown_v','电压 V'), t('calc.card4.option.unknown_i','电流 I')]));
                 const usePf = pf === null ? 0.85 : pf;
                 const pKw = (factor * v * i * usePf) / 1000;
-                result = `<div>${t('calc.result.power_p','功率 P = ')}${hl((phase === 'three' ? '√3' : '1') + '·V·I·PF')} / 1000</div><div>P = ${hl(pKw.toFixed(3), ' kW')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85）') : ''}</div>`;
+                result = `<div>${t('calc.result.power_p','功率 P = ')}${hl((phase === 'three' ? '√3' : '1') + '·V·I·PF')} / 1000</div><div>P = ${hl(pKw.toFixed(3), ' kW')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85)') : ''}</div>`;
             } else if (unknown === 'i') {
                 if (p === null || v === null) return setResult('power-conv-result', needAll([t('calc.card4.option.unknown_p','功率 P'), t('calc.card4.option.unknown_v','电压 V')]));
                 const usePf = pf === null ? 0.85 : pf;
                 const cur = (p * 1000) / (factor * v * usePf);
-                result = `<div>${t('calc.result.current_i','电流 I = P×1000 / (')}${phase === 'three' ? '√3·' : ''}V·PF)</div><div>I = ${hl(cur.toFixed(2), ' A')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85）') : ''}</div>`;
+                result = `<div>${t('calc.result.current_i','电流 I = P×1000 / (')}${phase === 'three' ? '√3·' : ''}V·PF)</div><div>I = ${hl(cur.toFixed(2), ' A')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85)') : ''}</div>`;
             } else if (unknown === 'v') {
                 if (p === null || i === null) return setResult('power-conv-result', needAll([t('calc.card4.option.unknown_p','功率 P'), t('calc.card4.option.unknown_i','电流 I')]));
                 const usePf = pf === null ? 0.85 : pf;
                 const vol = (p * 1000) / (factor * i * usePf);
-                result = `<div>${t('calc.result.voltage_v','电压 V = P×1000 / (')}${phase === 'three' ? '√3·' : ''}I·PF)</div><div>V = ${hl(vol.toFixed(2), ' V')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85）') : ''}</div>`;
+                result = `<div>${t('calc.result.voltage_v','电压 V = P×1000 / (')}${phase === 'three' ? '√3·' : ''}I·PF)</div><div>V = ${hl(vol.toFixed(2), ' V')}${pf === null ? t('calc.result.pf_default','（PF 默认 0.85)') : ''}</div>`;
             } else if (unknown === 'pf') {
                 if (p === null || v === null || i === null) return setResult('power-conv-result', needAll([t('calc.card4.option.unknown_p','功率 P'), t('calc.card4.option.unknown_v','电压 V'), t('calc.card4.option.unknown_i','电流 I')]));
                 const powerFactor = (p * 1000) / (factor * v * i);
@@ -484,7 +484,7 @@
     }
 
     // ===================== 7. EDC 电费 =====================
-    // 柬埔寨 EDC 阶梯电价（近似，៛/kWh）—— admin 后台可配置；空时用内置默认
+    // 柬埔寨 EDC 阶梯电价（近似，៛/kWh)—— admin 后台可配置；空时用内置默认
     function calcEdc() {
         const type = val('edc-type');
         const kwh = num('edc-kwh');
@@ -510,7 +510,7 @@
             }
             detail = `<div class="text-xs space-y-0.5">${segs.map(s => `<div>${s}</div>`).join('')}</div>`;
         } else {
-            // 商业单一价（admin 可配置）
+            // 商业单一价（admin 可配置)
             const rate = (typeof CALC_CONFIG.edcCommercialRate === 'number' && CALC_CONFIG.edcCommercialRate) ? CALC_CONFIG.edcCommercialRate : 920;
             riel = kwh * rate;
             detail = `<div class="text-xs">${t('calc.result.full_rate','全量 ')}${hl(rate, ' ៛/kWh')}</div>`;
@@ -522,7 +522,7 @@
                 <div>${t('calc.result.type','类型：')}${hl(typeName)} ｜ ${t('calc.result.usage','用量：')}${hl(kwh, ' kWh')}</div>
                 ${detail}
                 <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.electricity_fee','电费：')}${hl(riel.toLocaleString(), ' ៛')} ≈ ${hl('$' + usd.toFixed(2), '')}</div>
-                <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.edc_note','阶梯电价近似值，实际以 EDC 账单为准（1 USD ≈ 4100 ៛）')}</div>
+                <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.edc_note','阶梯电价近似值，实际以 EDC 账单为准（1 USD ≈ 4100 ៛)')}</div>
             </div>
         `);
     }
@@ -548,9 +548,9 @@
         const srcName = { led: 'LED', cfl: t('calc.card8.option.source.cfl','节能灯'), fluorescent: t('calc.card8.option.source.fluorescent','荧光灯') }[source] || 'LED';
         setResult('lighting-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.room_area','房间面积：')}${hl(area.toFixed(1), ' m²')}（${L}×${W}×高${H || '-' }）</div>
+                <div>${t('calc.result.room_area','房间面积：')}${hl(area.toFixed(1), ' m²')}（${L}×${W}×高${H || '-' })</div>
                 <div>${t('calc.result.target_lux','目标照度：')}${hl(lux, ' lux')}</div>
-                <div>${t('calc.result.lumens_per_lamp','单灯流明：')}${hl(lumens, ' lm')}（${ledW}W × ${t('calc.result.efficacy','光效')}${hl(efficacy, ' lm/W')} · ${srcName}）</div>
+                <div>${t('calc.result.lumens_per_lamp','单灯流明：')}${hl(lumens, ' lm')}（${ledW}W × ${t('calc.result.efficacy','光效')}${hl(efficacy, ' lm/W')} · ${srcName})</div>
                 <div>${t('calc.result.cu_mf','利用系数 CU=0.7 维护系数 MF=0.8')}</div>
                 <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.need_fixtures','需要灯具数：')}${hl(fixtures, ' 盏')}</div>
                 <div>${t('calc.result.total_power','总功率：')}${hl(totalW, ' W')}</div>
@@ -579,10 +579,10 @@
         const bendR = d * bendRatio;
         setResult('conduit-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.cable_info','电缆：外径')} ${d}mm × ${count} ${t('calc.result.roots','根')}（${type === 'armored' ? t('calc.card9.option.armored','铠装') : t('calc.card9.option.general','普通')}）</div>
+                <div>${t('calc.result.cable_info','电缆：外径')} ${d}mm × ${count} ${t('calc.result.roots','根')}（${type === 'armored' ? t('calc.card9.option.armored','铠装') : t('calc.card9.option.general','普通')})</div>
                 <div>${t('calc.result.fill_rate','填充率标准：')}${hl((fillRatio * 100).toFixed(0), '%')}</div>
                 <div>${t('calc.result.need_inner_dia','需管内径 ≥ ')}${hl(pipeInner.toFixed(1), ' mm')} → ${t('calc.result.recommend_pipe','推荐')}${hl(pipe, ' mm')} PVC/GI 管</div>
-                <div>${t('calc.result.min_bend_radius','最小弯曲半径：')}${hl(bendR.toFixed(0), ' mm')}（${bendRatio}×D）</div>
+                <div>${t('calc.result.min_bend_radius','最小弯曲半径：')}${hl(bendR.toFixed(0), ' mm')}（${bendRatio}×D)</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.conduit_note','普通电缆填充 ≤ 40%，铠装 ≤ 60%；弯曲半径普通 ≥ 6D，铠装 ≥ 10D')}</div>
             </div>
         `);
@@ -597,17 +597,17 @@
         const wallArea = L * H;
         const brickFace = 0.08 * 0.18;
         const bricks = Math.ceil(wallArea / brickFace);
-        // 砂浆用量 ~0.03 m³/m²（双面抹灰另计）
+        // 砂浆用量 ~0.03 m³/m²（双面抹灰另计)
         const mortarM3 = wallArea * 0.03;
         // 水泥 ~350kg/m³ 砂浆 → 50kg 袋
         const cementBags = Math.ceil((mortarM3 * 350) / 50);
         const sandM3 = mortarM3 * 1.0;
         setResult('brick-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.wall_area','墙面积：')}${hl(wallArea.toFixed(2), ' m²')}（${L}×${H}，厚 18cm 墙）</div>
-                <div>${t('calc.result.brick_count','红砖数量：')}${hl(bricks.toLocaleString(), ' 块')}（柬埔寨 4×8×18cm）</div>
+                <div>${t('calc.result.wall_area','墙面积：')}${hl(wallArea.toFixed(2), ' m²')}（${L}×${H}，厚 18cm 墙)</div>
+                <div>${t('calc.result.brick_count','红砖数量：')}${hl(bricks.toLocaleString(), ' 块')}（柬埔寨 4×8×18cm)</div>
                 <div>${t('calc.result.mortar','砌筑砂浆：')}${hl(mortarM3.toFixed(2), ' m³')}</div>
-                <div>${t('calc.result.cement','水泥：')}${hl(cementBags, ' 袋')}（50kg/袋）</div>
+                <div>${t('calc.result.cement','水泥：')}${hl(cementBags, ' 袋')}（50kg/袋)</div>
                 <div>${t('calc.result.sand','砂子：')}${hl(sandM3.toFixed(2), ' m³')}</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.brick_note','未含抹灰面积；双面抹灰需另计砂浆与水泥')}</div>
             </div>
@@ -626,7 +626,7 @@
             <div class="space-y-1.5">
                 <div>${t('calc.result.spec','规格：')}${hl(d, ' mm')} 直径 × ${hl(L, ' m')}</div>
                 <div>${t('calc.result.rebar_weight','钢筋重量：')}${hl(weight.toFixed(2), ' kg')}</div>
-                <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>m = 0.00617 × d² × L（ρ=7.85 g/cm³）</div>
+                <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>m = 0.00617 × d² × L（ρ=7.85 g/cm³)</div>
             </div>
         `);
     }
@@ -639,7 +639,7 @@
         if (L === null || W === null) return setResult('tile-result', needAll(['房间长度 m', '房间宽度 m']));
         const area = L * W;
         const waste = 1.05;
-        // 一块砖面积 m² = size² / 10000；一箱通常 1.44 m²（60砖 4块/箱）或按块数算
+        // 一块砖面积 m² = size² / 10000；一箱通常 1.44 m²（60砖 4块/箱)或按块数算
         const tileArea = (size * size) / 10000;
         const tilesNeeded = Math.ceil((area * waste) / tileArea);
         // 一箱块数：60×60 一箱 3 块(1.08 m²)，30×30 一箱 12 块(1.08 m²)
@@ -650,10 +650,10 @@
         const glueBags = Math.ceil(glueKg / 20);
         setResult('tile-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.room_area','房间面积：')}${hl(area.toFixed(2), ' m²')}（含 5% 损耗 ${(area * waste).toFixed(2)} m²）</div>
-                <div>${t('calc.result.tile_area','瓷砖规格：')}${size}×${size}cm（单块 ${tileArea.toFixed(2)} m²）</div>
+                <div>${t('calc.result.room_area','房间面积：')}${hl(area.toFixed(2), ' m²')}（含 5% 损耗 ${(area * waste).toFixed(2)} m²)</div>
+                <div>${t('calc.result.tile_area','瓷砖规格：')}${size}×${size}cm（单块 ${tileArea.toFixed(2)} m²)</div>
                 <div>${t('calc.result.need_tiles','需瓷砖：')}${hl(tilesNeeded.toLocaleString(), ' 块')} ｜ 约 ${hl(boxes, ' 箱')}/${perBox}块/箱</div>
-                <div>${t('calc.result.tile_glue','瓷砖胶泥：')}${hl(glueBags, ' 袋')}（20kg/袋，~5kg/m²）</div>
+                <div>${t('calc.result.tile_glue','瓷砖胶泥：')}${hl(glueBags, ' 袋')}（20kg/袋，~5kg/m²)</div>
             </div>
         `);
     }
@@ -662,7 +662,7 @@
     function calcPaint() {
         const area = num('paint-area');
         if (area === null) return setResult('paint-result', needAll(['墙面总面积 m²']));
-        // 一桶 18L，覆盖 ~10 m²/L（两遍） → 一桶约 180 m²（两遍）
+        // 一桶 18L，覆盖 ~10 m²/L（两遍) → 一桶约 180 m²（两遍)
         const coverage = 10;
         const coats = 2;
         const liters = (area * coats) / coverage;
@@ -672,15 +672,15 @@
         const primerBuckets = Math.ceil(primerL / 12);
         setResult('paint-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.paint_area','刷漆面积：')}${hl(area.toFixed(1), ' m²')}（两遍）</div>
-                <div>${t('calc.result.paint_topcoat','面漆用量：')}${hl(liters.toFixed(1), ' L')} → ${hl(buckets, ' 桶')}/18L（覆盖 ~10 m²/L/遍）</div>
-                <div>${t('calc.result.paint_primer','底漆建议：')}${hl(primerBuckets, ' 桶')}/12L（一遍，~12 m²/L）</div>
+                <div>${t('calc.result.paint_area','刷漆面积：')}${hl(area.toFixed(1), ' m²')}（两遍)</div>
+                <div>${t('calc.result.paint_topcoat','面漆用量：')}${hl(liters.toFixed(1), ' L')} → ${hl(buckets, ' 桶')}/18L（覆盖 ~10 m²/L/遍)</div>
+                <div>${t('calc.result.paint_primer','底漆建议：')}${hl(primerBuckets, ' 桶')}/12L（一遍，~12 m²/L)</div>
             </div>
         `);
     }
 
     // ===================== 14. 住宅/排屋造价估算 =====================
-    // 档次默认单价（$ / m²），柬埔寨近似参考
+    // 档次默认单价（$ / m²)，柬埔寨近似参考
     const COST_GRADE_DEFAULT = { basic: 250, standard: 350, premium: 500 };
     const COST_GRADE_NAME = { basic: t('calc.cost.option.basic','普通'), standard: t('calc.cost.option.standard','标准'), premium: t('calc.cost.option.premium','精装') };
     function calcConstructionCost() {
@@ -699,7 +699,7 @@
         setResult('cost-result', `
             <div class="space-y-1.5">
                 <div>${t('calc.result.cost_grade','档次：')}${hl(gradeName)} ｜ ${t('calc.result.cost_area','建筑面积：')}${hl(area, ' m²')}</div>
-                <div>${t('calc.result.cost_unit','单价：')}${hl('$' + unit, ' /m²')}${unitInput !== null ? '' : t('calc.result.cost_unit_default','（按档次默认）')}</div>
+                <div>${t('calc.result.cost_unit','单价：')}${hl('$' + unit, ' /m²')}${unitInput !== null ? '' : t('calc.result.cost_unit_default','（按档次默认)')}</div>
                 <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.cost_material','材料造价：')}${hl('$' + materialCost.toLocaleString(undefined, { maximumFractionDigits: 0 }))}</div>
                 <div>${t('calc.result.cost_labor','人工费(' + laborPct + '%)：')}${hl('$' + laborCost.toLocaleString(undefined, { maximumFractionDigits: 0 }))}</div>
                 <div class="text-sm ${'text-amber-700'} font-black mt-1">${t('calc.result.cost_total','总造价：')}${hl('$' + total.toLocaleString(undefined, { maximumFractionDigits: 0 }), '')}</div>
@@ -709,7 +709,7 @@
     }
 
     // ===================== 15. 发电机容量选型 =====================
-    // 标准机组容量档（kVA），按 I×1.25 余量向上取
+    // 标准机组容量档（kVA)，按 I×1.25 余量向上取
     const GEN_SIZES = [10, 20, 50, 100, 200, 315, 500, 800, 1250];
     function calcGenerator() {
         const load = num('gen-load');   // 总负荷 kW
@@ -725,7 +725,7 @@
         const utilPct = (requireKva / size) * 100;
         setResult('gen-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.gen_require','所需视在功率：')}${hl(requireKva.toFixed(1), ' kVA')}（${load}kW ÷ PF ${pf} × ${margin}）</div>
+                <div>${t('calc.result.gen_require','所需视在功率：')}${hl(requireKva.toFixed(1), ' kVA')}（${load}kW ÷ PF ${pf} × ${margin})</div>
                 <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.gen_recommend','推荐机组：')}${hl(rated, ' kVA')}</div>
                 <div>${t('calc.result.gen_util','机组利用率：')}${hl(utilPct.toFixed(1), '%')}</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.gen_note','按 I×1.25 余量向上取标准档；发电机宜运行在 70~90% 负载率，过低易积碳')}</div>
@@ -733,17 +733,17 @@
         `);
     }
 
-    // ===================== 16. UPS 后备时间（方案A：按单节标称参数）=====================
+    // ===================== 16. UPS 后备时间（方案A：按单节标称参数)=====================
     // 公式：
     //   电池组总能量 (Wh) = 单节电压 (V) × 单节容量 (Ah) × 电池数量 (N)
     //   可用能量 (Wh)    = 电池组总能量 × 放电深度 (DOD) × UPS 效率 (η)
     //   后备时间 (h)     = 可用能量 / 负载功率 (W)
-    // 注意：ups-vdc 是「单节电池电压」（默认 12V），不是电池组总电压。
+    // 注意：ups-vdc 是「单节电池电压」（默认 12V)，不是电池组总电压。
     //   例：24 节 12V 电池组成的 48V 系统，单节电压=12、N=24，
     //   总能量 = 12 × Ah × 24，不可再用「48V × 24」把电压重复放大。
     function calcUps() {
         const loadW = num('ups-load');   // 负载功率 W
-        const cellV = num('ups-vdc')   !== null ? num('ups-vdc')   : 12;   // 单节电池电压 V（默认 12）
+        const cellV = num('ups-vdc')   !== null ? num('ups-vdc')   : 12;   // 单节电池电压 V（默认 12)
         const ah    = num('ups-ah')    !== null ? num('ups-ah')    : 100;  // 单节容量 Ah
         const count = num('ups-count') !== null ? num('ups-count') : 24;   // 电池数量 N
         const eff   = num('ups-eff')   !== null ? num('ups-eff')   : 0.9;  // UPS 效率 η
@@ -761,8 +761,8 @@
         setResult('ups-result', `
             <div class="space-y-1.5">
                 <div>${t('calc.result.ups_bank','电池组：')}${hl(cellV, ' V')} × ${hl(ah, ' Ah')} × ${count} ${t('calc.result.ups_cells','节')} = ${hl(totalWh.toLocaleString(undefined, { maximumFractionDigits: 0 }), ' Wh')}</div>
-                <div>${t('calc.result.ups_usable','可用能量：')}${hl(usableWh.toLocaleString(undefined, { maximumFractionDigits: 0 }), ' Wh')}（×DOD ${dod}×η ${eff}）</div>
-                <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.ups_backup','后备时间：')}${hl(hours.toFixed(1), ' h')}（${t('calc.result.ups_load','负载')}${loadW}W）</div>
+                <div>${t('calc.result.ups_usable','可用能量：')}${hl(usableWh.toLocaleString(undefined, { maximumFractionDigits: 0 }), ' Wh')}（×DOD ${dod}×η ${eff})</div>
+                <div class="border-t border-slate-200 mt-1 pt-1">${t('calc.result.ups_backup','后备时间：')}${hl(hours.toFixed(1), ' h')}（${t('calc.result.ups_load','负载')}${loadW}W)</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.ups_note','电池组总能量 = 单节电压 × 单节容量 × 电池数量；可用能量 × DOD × η；t = 可用能量 / 负载。实际受电池老化与温度影响。单节电压默认 12V，不是电池组总电压。')}</div>
             </div>
         `);
@@ -787,9 +787,9 @@
         let invWr = Math.ceil(invW / 100) * 100;
         setResult('solar-result', `
             <div class="space-y-1.5">
-                <div>${t('calc.result.solar_pv','光伏总功率：')}${hl(pvWp.toLocaleString(), ' Wp')}（${dailyKwh}kWh ÷ (${sun}h × η${eff})）</div>
-                <div>${t('calc.result.solar_battery','电池容量：')}${hl(Math.ceil(batteryAh).toLocaleString(), ' Ah')} @ ${vdc}V（自备 ${days} 天 × DOD ${dod}）</div>
-                <div>${t('calc.result.solar_inverter','逆变器功率：')}${hl(invWr.toLocaleString(), ' W')}（PV × 1.25 余量）</div>
+                <div>${t('calc.result.solar_pv','光伏总功率：')}${hl(pvWp.toLocaleString(), ' Wp')}（${dailyKwh}kWh ÷ (${sun}h × η${eff}))</div>
+                <div>${t('calc.result.solar_battery','电池容量：')}${hl(Math.ceil(batteryAh).toLocaleString(), ' Ah')} @ ${vdc}V（自备 ${days} 天 × DOD ${dod})</div>
+                <div>${t('calc.result.solar_inverter','逆变器功率：')}${hl(invWr.toLocaleString(), ' W')}（PV × 1.25 余量)</div>
                 <div class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-circle-info mr-1"></i>${t('calc.result.solar_note','柬埔寨日均峰值日照约 4.5h；离网系统按自备天数设计电池，逆变器需覆盖峰值负载')}</div>
             </div>
         `);
@@ -855,7 +855,7 @@
         // 配电列表初始一行
         renderDeviceList();
 
-        // 拉取 admin 配置（铜价/电价/汇率默认值），异步不阻塞绑定
+        // 拉取 admin 配置（铜价/电价/汇率默认值)，异步不阻塞绑定
         loadCalcConfig();
     }
 
