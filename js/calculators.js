@@ -133,8 +133,8 @@
         minArea
       });
 
-      // 7️⃣ 结果渲染（使用新模块的 renderSummary）
-      setResult('cable-result', renderSummary(result));
+      // 7️⃣ 结果渲染（使用新模块的 renderSummary，传入 t/hl 支持 i18n 与高亮）
+      setResult('cable-result', renderSummary(result, t, hl));
     }
 
 

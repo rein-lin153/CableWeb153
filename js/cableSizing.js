@@ -170,14 +170,18 @@ function recommendCable({
   };
 }
 
-/** UI 辅助：中文名称映射（确保输入/输出一致性） */
+/** UI 辅助：中文名称映射（作为 i18n key 的回退值） */
 const INSULATION_NAME = { pvc: 'PVC', xlpe: 'XLPE（交联聚乙烯）', rubber: '橡胶 Rubber' };
 const MATERIAL_NAME   = { copper: '铜 Copper', aluminum: '铝 Aluminum' };
 const INSTALL_NAME    = { air: '空气中敷设', tray: '桥架敷设', conduit: '穿管敷设', buried: '直埋敷设' };
 const PHASE_NAME      = { single: '单相 220V', three: '三相 380V' };
 
-/** 渲染结果摘要（纯 HTML，可直接插入 DOM） */
-function renderSummary(result) {
+/** 渲染结果摘要（纯 HTML，可直接插入 DOM）
+ *  @param {Object} result  - recommendCable 返回的结果对象
+ *  @param {Function} t     - i18n 翻译函数 (key, fallback) => string
+ *  @param {Function} hl    - 高亮函数 (value, unit) => HTML string
+ */
+function renderSummary(result, t, hl) {
   const {
     I_calc, I_design, breaker, chosen, buriedHint,
     material, insulation, install, ambient, phase
@@ -188,32 +192,31 @@ function renderSummary(result) {
   const phaseName = PHASE_NAME[phase] ?? phase;
 
   const verdict = chosen.pass
-    ? `<span style="color:#059669">✓ 合格（载流量 ≥ 设计电流 且 压降 ≤ ${5}%）</span>`
+    ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('calc.result.pass', '合格（载流量 ≥ 设计电流 且 压降 ≤ 5%）')}`
     : (() => {
         const reasons = [];
-        if (!chosen.ampOk)  reasons.push('载流量不达标（I_z < I_design）');
-        if (!chosen.dropOk) reasons.push('压降超限（> ${dropLimitPct}%）');
-        return `<span style="color:#dc2626">✗ 不合格：${reasons.join(' + ')}</span>`;
+        if (!chosen.ampOk)  reasons.push(t('calc.result.fail.amp', '载流量不达标（I_z < I_design）'));
+        if (!chosen.dropOk) reasons.push(t('calc.result.fail.drop', '压降超限（> 5%）'));
+        return `<i class="fa-solid fa-triangle-exclamation mr-1"></i>${t('calc.result.fail', '不合格')}：${reasons.join(' + ')}`;
       })();
 
   return `
-    <div class="summary space-y-2 text-sm">
-      <div>系统：${phaseName} ｜ 材质：${matName} ｜ 绝缘：${insName} ｜ 敷设：${instName} ｜ 环境温度：${ambient}℃</div>
-      <div>计算电流 I_calc：<b>${I_calc} A</b>（PF=0.85）</div>
-      <div>设计电流 I_design：<b>${I_design} A</b>（I_calc × 1.25 长期裕量）</div>
-      <div>综合修正系数：${result.factor}（=k_install × k_temp）</div>
-      <div>推荐断路器 In：<b>${breaker} A</b>（≥ I_design，向上取国标档）</div>
-      <div>推荐截面积：<b>${chosen.area} mm²</b></div>
-      <div>修正后载流量 I_z：${chosen.I_z} A ${chosen.ampOk ? '✓' : '✗'}</div>
-      <div>压降 ΔU：${chosen.dV.toFixed(2)} V (${chosen.dVPct.toFixed(2)}%) ${chosen.dropOk ? '✓' : '✗'}</div>
-      <div>${verdict}</div>
+    <div class="space-y-1.5">
+      <div>${t('calc.result.system', '系统：')} ${hl(phaseName)} ｜ ${t('calc.result.material', '材质：')}${hl(matName)} ｜ ${t('calc.card1.label.insulation', '绝缘')}${hl(insName)} ｜ ${t('calc.card1.label.install', '敷设方式')}${hl(instName)} ｜ ${t('calc.card1.label.ambient', '环境温度')}${hl(ambient + '℃')}</div>
+      <div>${t('calc.result.calc_current', '计算电流：')} ${hl(I_calc + ' A', '')} (PF=0.85)</div>
+      <div>${t('calc.result.design_current', '设计电流 (I_design)：')} ${hl(I_design + ' A', '')} （${t('calc.result.design_margin', '预留 25% 长期裕量')}）</div>
+      <div>${t('calc.result.derating_factor', '综合修正系数：')} ${hl(result.factor, '')}（=k_install × k_temp）</div>
+      <div>${t('calc.result.recommend_breaker', '推荐断路器 (In)：')} ${hl(breaker + ' A', '')}（≥ I_design，${t('calc.result.breaker_standard', '向上取国标档')}）</div>
+      <div>${t('calc.result.recommend_wire', '推荐截面积：')} ${hl(chosen.area + ' mm²', '')}</div>
+      <div>${t('calc.result.ampacity', '修正后载流量 I_z：')} ${hl(chosen.I_z + ' A', '')} ${chosen.ampOk ? '<i class="fa-solid fa-circle-check text-emerald-600 ml-1"></i>' : '<i class="fa-solid fa-circle-xmark text-red-500 ml-1"></i>'}</div>
+      <div>${t('calc.result.voltage_drop', '压降 ΔU：')} ${hl(chosen.dV.toFixed(2) + ' V', '')} (${hl(chosen.dVPct.toFixed(2) + '%', '')}) ${chosen.dropOk ? '<i class="fa-solid fa-circle-check text-emerald-600 ml-1"></i>' : '<i class="fa-solid fa-circle-xmark text-red-500 ml-1"></i>'}</div>
+      <div class="text-xs ${chosen.pass ? 'text-emerald-600' : 'text-red-500'} font-bold mt-1">${verdict}</div>
       ${buriedHint
-        ? `<div class="mt-2 text-xs text-amber-600 border-l-4 pl-2 border-amber-400 bg-amber-50">⚠ ${buriedHint}</div>`
+        ? `<div class="mt-2 text-xs text-amber-600 border-l-4 pl-2 border-amber-400 bg-amber-50"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${buriedHint}</div>`
         : ''}
       ${chosen.reachedMax
         ? `<div class="mt-2 text-xs text-red-600 border-l-4 pl-2 border-red-400 bg-red-50">
-           已到最大档（${chosen.area} mm²）仍不合格：
-           建议并联 ${chosen.parallel?.n || 2} 根，或提升供电电压等级 / 缩短距离。
+           <i class="fa-solid fa-triangle-exclamation mr-1"></i>${t('calc.result.hint.max', '已到最大档（${chosen.area} mm²）仍不合格：建议并联 ${chosen.parallel?.n || 2} 根，或提升供电电压等级 / 缩短距离。')}
          </div>`
         : ''}
     </div>
