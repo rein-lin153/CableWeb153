@@ -19,8 +19,8 @@
 
 // ---- Shared constants ----------------------------------------------------
 
-/** Bearer token expected on all write endpoints. Sibling of login.js token. */
-export const AUTH_TOKEN = 'bw_auth_ok';
+/** Token validity duration (24h). */
+const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -35,19 +35,79 @@ export const CODE = {
   KV_ERROR: 'KV_ERROR'
 };
 
-// ---- Auth ----------------------------------------------------------------
+// ---- Auth (HMAC-SHA256 signed expiring token) ---------------------------
+
+function toBase64Url(bytes) {
+  let bin = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+  const bin = atob(b64 + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function getHmacKey(env) {
+  const secret = (env && (env.ADMIN_SECRET || env.ADMIN_PASSWORD) || '').trim();
+  if (!secret) return null;
+  return crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
 
 /**
- * Validate the Bearer token on write endpoints.
- * @returns {{ ok: true }} on success, or a 401 Response on failure.
+ * Issue a signed 24-hour Bearer token after password verification.
  */
-export function checkAuth(request) {
+export async function signAuthToken(env) {
+  const key = await getHmacKey(env);
+  if (!key) throw new Error('ADMIN_SECRET or ADMIN_PASSWORD not configured');
+  const payload = JSON.stringify({ sub: 'admin', exp: Date.now() + TOKEN_TTL_MS });
+  const payloadB64 = toBase64Url(new TextEncoder().encode(payload));
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+  return `${payloadB64}.${toBase64Url(sig)}`;
+}
+
+/**
+ * Validate the signed Bearer token on write endpoints.
+ * @returns {Promise<{ ok: true } | Response>}
+ */
+export async function checkAuth(request, env) {
+  const key = await getHmacKey(env);
+  if (!key) {
+    return fail(503, '服务器未配置管理员密码环境变量 (ADMIN_PASSWORD not configured)', CODE.UNAUTHORIZED);
+  }
   const authHeader = request.headers.get('Authorization') || '';
-  const token = authHeader.replace('Bearer ', '').trim();
-  if (token !== AUTH_TOKEN) {
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
     return fail(401, '未授权访问 (Unauthorized)', CODE.UNAUTHORIZED);
   }
-  return { ok: true };
+  try {
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      fromBase64Url(parts[1]),
+      new TextEncoder().encode(parts[0])
+    );
+    if (!valid) return fail(401, '未授权访问 (Invalid token)', CODE.UNAUTHORIZED);
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[0])));
+    if (!payload || typeof payload.exp !== 'number' || payload.exp < Date.now()) {
+      return fail(401, '登录已过期，请重新登录 (Token expired)', CODE.UNAUTHORIZED);
+    }
+    return { ok: true };
+  } catch (_) {
+    return fail(401, '未授权访问 (Unauthorized)', CODE.UNAUTHORIZED);
+  }
 }
 
 // ---- Unified envelope helpers -------------------------------------------
@@ -202,7 +262,7 @@ export async function handleItemRequest(context, cfg) {
   }
 
   // All write methods below require auth.
-  const auth = checkAuth(request);
+  const auth = await checkAuth(request, env);
   if (!auth.ok) return auth;
 
   // ---- Put (upsert) ----

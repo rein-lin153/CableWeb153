@@ -396,7 +396,7 @@
   <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
     <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-sm p-3 sm:p-4">
       <div class="flex flex-col sm:flex-row gap-3">
-        <div class="relative flex-1">
+        <div class="relative flex-1 min-w-[220px]">
           <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
           <input id="product-search" type="text"
             data-i18n-ph="products.section.search_placeholder"
@@ -523,7 +523,7 @@
               class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black transition-all text-sm border-2 border-slate-900">
               <i class="fa-regular fa-copy"></i> <span data-i18n="modal.product.copy_spec"></span>
             </button>
-            <a href="tel:+855****9321"
+            <a href="tel:+855979889321"
               class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black border-2 border-amber-500 transition-all text-sm"><span data-i18n="modal.product.inquire"></span></a>
             <a href="https://wa.me/855979889321" target="_blank" rel="noopener"
               class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black transition-all text-sm border-2 border-emerald-600"><span data-i18n="modal.product.consult"></span></a>
@@ -549,7 +549,7 @@
       <div class="p-5 sm:p-6">
         <ul class="space-y-3 text-sm text-slate-700 font-medium leading-relaxed">
           <li class="flex items-start gap-3"><i class="fa-solid fa-location-dot text-amber-500 w-5 mt-0.5"></i><span><strong data-i18n="modal.contact.address_label"></strong>:<br><span data-i18n="modal.contact.address_value"></span><br><a href="https://maps.app.goo.gl/Cuz5kVpj9SdNQPrA7" target="_blank" rel="noopener" class="text-amber-600 font-bold hover:underline" data-i18n="modal.contact.view_map"></a></span></li>
-          <li class="flex items-start gap-3"><i class="fa-solid fa-phone text-amber-500 w-5 mt-0.5"></i><span><strong data-i18n="modal.contact.phone_label"></strong>:<br><a href="tel:+855****9321" class="text-amber-600 font-bold hover:underline">+855 97 988 9321</a></span></li>
+          <li class="flex items-start gap-3"><i class="fa-solid fa-phone text-amber-500 w-5 mt-0.5"></i><span><strong data-i18n="modal.contact.phone_label"></strong>:<br><a href="tel:+855979889321" class="text-amber-600 font-bold hover:underline">+855 97 988 9321</a></span></li>
           <li class="flex items-start gap-3"><i class="fa-solid fa-clock w-5 mt-0.5" style="color:#f59e0b"></i><span><strong data-i18n="modal.contact.hours_label"></strong>:<br><span data-i18n="modal.contact.hours_value_km"></span></span></li>
         </ul>
         <div class="flex flex-wrap gap-3 mt-6">
@@ -871,18 +871,18 @@
         document.getElementById('product-modal-category').textContent = cat ? L(cat, 'title') : '';
         document.getElementById('product-modal-title').textContent = p.name;
         document.getElementById('product-modal-sub').textContent = L(p, 'label');
-        document.getElementById('product-modal-tag').textContent = cat && cat.icon ? cat.icon + ' ' + L(cat, 'label') : '';
-        vel.textContent = nl(p.voltage);
-        document.getElementById('product-modal-conductor').textContent = nl(p.conductor);
-        document.getElementById('product-modal-insulation').textContent = nl(p.insulation);
-        document.getElementById('product-modal-sheath').textContent = nl(p.sheath);
-        document.getElementById('product-modal-temp').textContent = nl(p.temp);
-        document.getElementById('product-modal-install').textContent = nl(p.install);
-        document.getElementById('product-modal-usage').textContent = nl(L(p, 'usage'));
-        document.getElementById('product-modal-features').textContent = nl(L(p, 'features'));
-        document.getElementById('product-modal-standard').textContent = nl(p.standard);
-        document.getElementById('product-modal-packaging').textContent = nl(L(p, 'packaging'));
-        document.getElementById('product-modal-radius').textContent = nl(p.radius);
+        document.getElementById('product-modal-tag').innerHTML = cat && cat.icon ? '<i class="fa-solid ' + esc(cat.icon) + ' mr-1"></i>' + esc(L(cat, 'label')) : '';
+        vel.innerHTML = nl(p.voltage);
+        document.getElementById('product-modal-conductor').innerHTML = nl(p.conductor);
+        document.getElementById('product-modal-insulation').innerHTML = nl(p.insulation);
+        document.getElementById('product-modal-sheath').innerHTML = nl(p.sheath);
+        document.getElementById('product-modal-temp').innerHTML = nl(p.temp);
+        document.getElementById('product-modal-install').innerHTML = nl(p.install);
+        document.getElementById('product-modal-usage').innerHTML = nl(L(p, 'usage'));
+        document.getElementById('product-modal-features').innerHTML = nl(L(p, 'features'));
+        document.getElementById('product-modal-standard').innerHTML = nl(p.standard);
+        document.getElementById('product-modal-packaging').innerHTML = nl(L(p, 'packaging'));
+        document.getElementById('product-modal-radius').innerHTML = nl(p.radius);
         // 新增区块：规格截面表 / 敷设 / 选型 / 派生型号 / 数据说明
         var tbl = document.getElementById('product-modal-specs-table');
         tbl.innerHTML = '';
@@ -1077,7 +1077,7 @@
       <a class="contact-fab__item" href="https://wa.me/855979889321" target="_blank" rel="noopener">
         <i class="fa-brands fa-whatsapp contact-fab__icon--wa"></i> WhatsApp
       </a>
-      <a class="contact-fab__item" href="tel:+855****9321">
+      <a class="contact-fab__item" href="tel:+855979889321">
         <i class="fa-solid fa-phone contact-fab__icon--call"></i> <span data-i18n="nav.fab.phone"></span>
       </a>
     </div>

@@ -10,8 +10,9 @@
  *
  * Reuses the same KV namespace (ARTICLES_KV) with key 'calc_config_data'.
  */
+import { checkAuth } from './_lib/crud.js';
+
 const KV_KEY = 'calc_config_data';
-const AUTH_TOKEN = 'bw_auth_ok';
 
 // Last-resort default if neither KV nor static json is available.
 const DEFAULT_CONFIG = {
@@ -76,15 +77,8 @@ export async function onRequest(context) {
   // ---- POST: save calculator config ----
   if (method === 'POST') {
     try {
-      const authHeader = request.headers.get('Authorization') || '';
-      const token = authHeader.replace('Bearer ', '').trim();
-
-      if (token !== AUTH_TOKEN) {
-        return new Response(JSON.stringify({ success: false, message: '未授权访问 (Unauthorized)' }), {
-          status: 401,
-          headers: JSON_HEADERS
-        });
-      }
+      const auth = await checkAuth(request, env);
+      if (!auth.ok) return auth;
 
       const body = await request.json();
       if (typeof body !== 'object' || body === null || Array.isArray(body)) {

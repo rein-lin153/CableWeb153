@@ -37,7 +37,7 @@ export async function onRequest(context) {
 
   // ---- POST: save whole collection (auth) ----
   if (method === 'POST') {
-    const auth = checkAuth(request);
+    const auth = await checkAuth(request, env);
     if (!auth.ok) return auth;
 
     let body;
